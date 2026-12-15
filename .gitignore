@@ -1,0 +1,11 @@
+# outputs and working files
+*.dwg
+*.dxf
+*.pdf
+*.png
+*.svg
+data*.json
+geom.json
+__pycache__/
+*.osm
+out/
