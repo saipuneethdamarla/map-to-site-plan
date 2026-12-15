@@ -309,9 +309,7 @@ def offset(pts, d):
 SURF = {"paving_stones": "paving", "paving_stones:30": "paving", "cobblestone": "cobble", "cobblestone:flattened": "cobble", "sett": "cobble"}
 surf = {"paving": [], "cobble": []}
 steps, oneway, buslanes, bridges, entrances, signals = [], [], [], [], [], []
-lanemarks, fences, barriers, pois = [], [], [], []
-POI_KEYS = ("amenity", "shop", "tourism", "leisure")
-SKIP_POI = ("bench", "waste_basket", "parking_entrance", "parcel_locker", "artwork")
+lanemarks, fences, barriers = [], [], []
 for f in D["features"]:
     t = f["tags"]
     if below(t) or t.get("indoor") == "yes": continue
@@ -320,9 +318,6 @@ for f in D["features"]:
             if t.get("entrance"): entrances.append(f["p"])
             if t.get("highway") == "traffic_signals": signals.append(f["p"])
             if t.get("barrier") in ("bollard", "gate", "lift_gate"): barriers.append({"p": f["p"], "k": t["barrier"]})
-            nm = t.get("name:en") or t.get("name")
-            if nm and any(k in t for k in POI_KEYS) and t.get("amenity") not in SKIP_POI and t.get("tourism") != "artwork":
-                pois.append({"p": f["p"], "s": nm, "k": next(t[k] for k in POI_KEYS if k in t)})
         continue
     if f["k"] == "area":
         k = SURF.get(t.get("surface"))
@@ -378,14 +373,29 @@ for f in D["features"]:
     if t.get("bridge") not in (None, "no") and h in WIDTH:
         gg = g.Buffer(w / 2, 6).Intersection(FRAME)
         bridges.append({"rings": rings(gg, 1.0), "name": t.get("bridge:name") or t.get("name") or ""})
+# indicative planting: trees on mapped park, garden and woodland ground only (assumed, not surveyed)
+veg = U["green"].Difference(U["road"]).Difference(U["path"]).Difference(U["pedarea"]).Difference(U["pitch"]).Difference(U["water"])
+veg = veg.Difference(allb.Buffer(2.5))
+if pad: veg = veg.Difference(pad)
+veg = veg.Buffer(-2.5).Intersection(box([FR[0] + 14, FR[1] + 8, FR[2] - 14, FR[3] - 8]))
+planting = []
+SP = 15.0
+gx0, gy0 = int(FR[0] // SP) * SP, int(FR[1] // SP) * SP
+for ix in range(int((FR[2] - FR[0]) // SP) + 2):
+    for iy in range(int((FR[3] - FR[1]) // SP) + 2):
+        h = (ix * 73856093 ^ iy * 19349663) & 0xffff
+        p = [gx0 + ix * SP + (h % 100) / 100 * 7 - 3.5 + (SP / 2 if iy % 2 else 0), gy0 + iy * SP + ((h // 100) % 100) / 100 * 7 - 3.5]
+        pt = ogr.Geometry(ogr.wkbPoint); pt.AddPoint_2D(*p)
+        if veg.Contains(pt) and all(math.dist(p, q) > 7 for q in trees): planting.append([round(p[0], 2), round(p[1], 2), h % 3])
+print("indicative planting", len(planting))
 surf = {k: split(union(v).Intersection(FRAME)) if v else {"in": [], "out": []} for k, v in surf.items()}
 print("detail: paving", len(surf["paving"]["in"]), "cobble", len(surf["cobble"]["in"]), "steps", len(steps), "oneway", len(oneway),
-      "buslanes", len(buslanes), "lanemarks", len(lanemarks), "fences", len(fences), "barriers", len(barriers), "pois", len(pois), "bridges", len(bridges), "entrances", len(entrances), "signals", len(signals))
+      "buslanes", len(buslanes), "lanemarks", len(lanemarks), "fences", len(fences), "barriers", len(barriers), "bridges", len(bridges), "entrances", len(entrances), "signals", len(signals))
 
 json.dump({"rect": R, "frame": FR, "regions": regions, "buildings": bld, "streets": street_labels, "named": list(named.values()),
            "mrt": mrt, "trees": trees, "memorials": memorials, "buses": buses, "cars": cars,
            "roofs": roofs, "domes": domes, "courts": courts, "woods": woods, "crossings": crossings, "places": places,
-           "surf": surf, "steps": steps, "oneway": oneway, "buslanes": buslanes, "bridges": bridges, "entrances": entrances, "signals": signals, "lanemarks": lanemarks, "fences": fences, "barriers": barriers, "pois": pois,
+           "surf": surf, "steps": steps, "oneway": oneway, "buslanes": buslanes, "bridges": bridges, "entrances": entrances, "signals": signals, "planting": planting, "lanemarks": lanemarks, "fences": fences, "barriers": barriers,
            "main_area": {"p": [pad.Centroid().GetX(), pad.Centroid().GetY()], "area": pad.GetArea()} if pad else None,
            "widthFrom": width_from, "keyplan": keyplan()}, open("geom.json", "w"))
 print("streets", [s["s"] for s in street_labels])

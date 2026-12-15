@@ -158,6 +158,8 @@ G.cars.forEach((c, i) => {
   const name = i % 11 === 5 ? "vehfront_bus" : CARS[i % CARS.length];
   symbol(name, "V-VEHICLE", c.p[0], c.p[1], 1, (c.rot + (PLAN.HEADING[name] || 0)) % 360);
 });
+const SPECIES = ["veg_raintree", "veg_tembusu", "veg_frangipani"];
+(G.planting || []).forEach(([x, y, k]) => symbol(SPECIES[k], inside([x, y]) ? "L-TREE" : "L-TREE-CTX", x, y, 2.6, Math.round(x * 37 + y * 11) % 360, !inside([x, y])));
 G.trees.forEach((p) => symbol("veg_tembusu", inside(p) ? "L-TREE" : "L-TREE-CTX", p[0], p[1], 3, Math.round(p[0] * 37 + p[1] * 11) % 360, !inside(p)));
 
 // ------------------------------------------------------------------ labels on the map
@@ -243,14 +245,6 @@ G.memorials.forEach((m, i) => {
 });
 G.buses.forEach((b) => { const [x, y] = b.p; rect("U-FURNITURE", x - 2.4, y - 2.4, x + 2.4, y + 2.4, C.white); text("U-FURNITURE", [x, y], 2.4, "B", "c", 0, true); claim(b.p, 3, "B", 0); });
 
-// shops, cafes and other named points as mapped; small names, placed only where free
-G.pois.filter((q) => inR(q.p)).forEach((q) => {
-  const h = 1.5, s = q.s.length > 22 ? q.s.slice(0, 21) + "." : q.s;
-  const p = [q.p[0] + 1.4 + width(s, h) / 2, q.p[1]], bx = boxOf(p, h, s, 0);
-  E.push({ t: "circle", layer: "U-FURNITURE", c: q.p, r: 0.55, color: [150, 70, 50] });
-  if (free(bx)) { text("A-TEXT-G", p, h, s, "c", 0, false); boxes.push(bx); }
-});
-
 // street names along their centre lines
 G.streets.forEach((s) => {
   let p = s.p, ok = false;
@@ -300,7 +294,7 @@ const rows = [
   ["Lane marking, assumed (C)", () => { box([199, 202, 205]); poly("R-MARK", [[sx(cx + 1), sy(y)], [sx(cx + 9), sy(y)]], false, [250, 250, 250], { dashed: true }); }],
   ["Fence, as mapped", () => poly("A-STRUCT", [[sx(cx), sy(y)], [sx(cx + 10), sy(y)]], false, [90, 90, 96], { dashed: true })],
   ["Bollard / gate, as mapped", () => { E.push({ t: "circle", layer: "A-STRUCT", c: [sx(cx + 2.5), sy(y)], r: 0.5, color: [60, 60, 64] }); poly("A-STRUCT", [[sx(cx + 5), sy(y)], [sx(cx + 8), sy(y)]], false, C.red, {}); }],
-  ["Shop / cafe / restaurant", () => E.push({ t: "circle", layer: "U-FURNITURE", c: [sx(cx + 5), sy(y)], r: 0.55, color: [150, 70, 50] })],
+  ["Indicative planting (C)", () => symbol("veg_raintree", "L-TREE", sx(cx + 5), sy(y), 2.6, 0)],
   ["Bus stop", () => { rect("U-FURNITURE", sx(cx + 2.8), sy(y + 2.2), sx(cx + 7.2), sy(y - 2.2), C.white); text("U-FURNITURE", [sx(cx + 5), sy(y)], 2.2, "B", "c", 0, true); }],
 ];
 rows.forEach(([s, draw], i) => {
@@ -340,8 +334,8 @@ const notes = [
   "A = verified, B = estimated, C = assumed. Nothing on this sheet is A: it is not a measured survey.",
   `Buildings, roads, open spaces, water and names are from OpenStreetMap${SITE.osm_date ? ", " + SITE.osm_date : ""} (B). Check against the site before use.`,
   "Road and path widths are indicative (C): from mapped lane counts (3.25 m a lane) or a value by road class. Do not scale widths from this sheet.",
-  "Courts, trees, woodland, roof colours, domes, crossings, fences, shops, paving, steps, one-way arrows, bus lanes, bridges, entrances, signals and monuments are shown only where OpenStreetMap maps them; features that are not mapped are not drawn. Tree and monument symbols are not to size.",
-  "Lane markings are drawn from the mapped lane count, at assumed positions (C). Crossing stripes and widths are assumed (C). Vehicles drawn are scale figures (layer V-VEHICLE), not observed traffic.",
+  "Courts, trees, woodland, roof colours, domes, crossings, fences, paving, steps, one-way arrows, bus lanes, bridges, entrances, signals and monuments are shown only where OpenStreetMap maps them; features that are not mapped are not drawn. Tree and monument symbols are not to size.",
+  "Trees marked indicative planting are placed at an even spacing on mapped park and garden ground only: they are not surveyed, so their positions and species are assumed (C); the six trees OpenStreetMap maps are drawn separately. Lane markings are drawn from the mapped lane count, at assumed positions (C). Crossing stripes and widths are assumed (C). Vehicles drawn are scale figures (layer V-VEHICLE), not observed traffic.",
   "Surroundings outside the study boundary are shown faded, for context.",
 ];
 const wrap = (s, h, w) => { const out = []; let cur = ""; s.split(" ").forEach((word) => { const n = cur ? cur + " " + word : word; if (cur && n.length * h * 0.74 > w) { out.push(cur); cur = word; } else cur = n; }); if (cur) out.push(cur); return out; };
