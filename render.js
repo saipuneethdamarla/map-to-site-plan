@@ -190,8 +190,9 @@ boxes.push([R[0] - 16, R[1], R[0] - 10, R[3]], [R[0], R[3] + 10, R[2], R[3] + 17
 
 // the named open area from site.json
 if (G.main_area && SITE.area_label) {
-  label("A-TITLE", [FR[0] + 340, FR[1] + 163], 6.5, SITE.area_label, 0, true);
-  label("A-TEXT-G", [FR[0] + 340, FR[1] + 154], 2.4, `open field, about ${(G.main_area.area / 10000).toFixed(1)} ha as mapped (B)`, 0);
+  const ap = SITE.area_label_at || G.main_area.p;
+  label("A-TITLE", ap, 6.5, SITE.area_label, 0, true);
+  label("A-TEXT-G", [ap[0], ap[1] - 9], 2.4, `open field, about ${(G.main_area.area / 10000).toFixed(1)} ha as mapped (B)`, 0);
 }
 (SITE.labels || []).map((l) => [l.text, l.at, l.bold ? "A-TITLE" : "A-TEXT-G", l.height || 3, l.water ? [70, 120, 160] : (l.bold ? C.ink : C.grey)])
   .forEach(([s, p, l, h, c]) => { if (p[0] > FR[0] && p[0] < FR[2] && p[1] > FR[1] && p[1] < FR[3]) label(l, p, h, s, 0, true, c); });
@@ -366,7 +367,7 @@ text("A-TEXT-G", [sx(cx), sy(by - 7)], 2.4, "SCALE 1:1000 AT A1", "l");
   fill("A-TITLE", [[[px, py + r], [px + r * 0.35, py - r * 0.5], [px, py - r * 0.2], [px - r * 0.35, py - r * 0.5]]], C.ink);
   text("A-TITLE", [px, py + r + 4], 3.2, "N", "c", 0, true);
 }
-text("A-TEXT-G", [sx(14), sy(586)], 2.2, "Map data © OpenStreetMap contributors (ODbL).  Created by Authors: Ar. Sai Puneeth Damarla, Dr. Ravikumar, Ar. Harita Ponnapalli.", "l");
+text("A-TEXT-G", [sx(14), sy(586)], 2.2, SITE.credit || "Map data © OpenStreetMap contributors (ODbL).", "l");
 
 // ------------------------------------------------------------------ output
 const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;

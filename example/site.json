@@ -4,10 +4,11 @@
   "rect": [30000.0, 30000.0, 30400.0, 30400.0],
   "area_name": "Central Green",
   "area_label": "CENTRAL GREEN",
+  "area_label_at": [30230, 30345],
+  "credit": "Invented example data, not a real place. Drawn with map-to-site-plan.",
   "labels": [
-    { "text": "SAMPLE PARK", "at": [30300, 30250], "bold": true, "height": 3.6 },
-    { "text": "SAMPLE RIVER", "at": [29900, 30100], "water": true, "height": 3.0 }
+    { "text": "SAMPLE RIVER", "at": [30200, 29955], "water": true, "height": 3.4 }
   ],
-  "osm_date": "the date you downloaded it",
+  "osm_date": "invented example data",
   "defined_by": "rectangle chosen by the author"
 }

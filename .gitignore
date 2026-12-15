@@ -9,3 +9,5 @@ geom.json
 __pycache__/
 *.osm
 out/
+!example/example.osm
+!example/EXAMPLE-01_SitePlan.png

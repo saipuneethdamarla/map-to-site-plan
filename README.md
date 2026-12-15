@@ -15,7 +15,19 @@ The sheet is written to `out\` (or the folder given by `-Out`) as `<id>_SitePlan
 
 ## Hypothetical example
 
-`example\site.json` describes an invented place, EXAMPLE-01, "Hypothetical Square, Sample Town". It is not a real site.
+`example/` holds an invented place, EXAMPLE-01, "Hypothetical Square, Sample Town". It is not a real site and not OpenStreetMap data.
+
+![Hypothetical example sheet](example/EXAMPLE-01_SitePlan.png)
+
+| File | Is |
+|---|---|
+| `example/example.osm` | The source: a small invented OpenStreetMap-style file (a park, two streets, a one-way lane, a river, five buildings, trees). `example/make_example_osm.py` writes it. |
+| `example/site.json` | The site settings, shown below. |
+| `example/EXAMPLE-01_SitePlan.png` | The sheet the tool draws from those two files. |
+
+```powershell
+powershell -ExecutionPolicy Bypass -File run.ps1 -Osm example\example.osm -Site example\site.json
+```
 
 ```json
 {
@@ -24,11 +36,12 @@ The sheet is written to `out\` (or the folder given by `-Out`) as `<id>_SitePlan
   "rect": [30000.0, 30000.0, 30400.0, 30400.0],
   "area_name": "Central Green",
   "area_label": "CENTRAL GREEN",
+  "area_label_at": [30230, 30345],
+  "credit": "Invented example data, not a real place. Drawn with map-to-site-plan.",
   "labels": [
-    { "text": "SAMPLE PARK", "at": [30300, 30250], "bold": true, "height": 3.6 },
-    { "text": "SAMPLE RIVER", "at": [29900, 30100], "water": true, "height": 3.0 }
+    { "text": "SAMPLE RIVER", "at": [30200, 29955], "water": true, "height": 3.4 }
   ],
-  "osm_date": "the date you downloaded it",
+  "osm_date": "invented example data",
   "defined_by": "rectangle chosen by the author"
 }
 ```
@@ -39,10 +52,10 @@ The sheet is written to `out\` (or the folder given by `-Out`) as `<id>_SitePlan
 | `title` | Title line on the sheet. |
 | `rect` | Study rectangle `[west, south, east, north]` in metres, SVY21 (EPSG:3414). |
 | `area_name`, `area_label` | Optional. The OpenStreetMap `name` of one open area, and the caption drawn on it. |
+| `area_label_at` | Optional. Where the caption goes `[x, y]`; the area's centre if left out. |
 | `labels` | Optional extra names: `text`, `at` (x, y in metres), `bold`, `water`, `height`. |
+| `credit` | Optional credit line at the foot of the sheet. Default: OpenStreetMap contributors (ODbL). |
 | `osm_date`, `defined_by` | Wording for the notes and the study-area box. |
-
-To run the example, put your own download of that area in `area.osm` and use `-Site example\site.json`.
 
 ## Needs
 
