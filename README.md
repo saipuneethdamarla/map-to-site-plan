@@ -61,7 +61,7 @@ To run the example, put your own download of that area in `area.osm` and use `-S
 
 ## Accuracy
 
-Not a measured survey. Map content is an estimate; road, path and crossing widths are assumed. Only features that OpenStreetMap maps are drawn, so a sparsely mapped area gives a sparse sheet.
+Not a measured survey. Map content is an estimate; road, path and crossing widths are assumed. Only features that OpenStreetMap maps are drawn, so a sparsely mapped area gives a sparse sheet. Mapped detail drawn: buildings with heights, storeys and build years, roofs and roof colours, courts, woodland, trees, paving and cobble textures, steps, one-way arrows, bus lanes, bridges, entrances, signals, crossings and monuments.
 
 ## Data and licence
 

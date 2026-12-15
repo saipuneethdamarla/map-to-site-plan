@@ -200,7 +200,7 @@ for t, g in buildings:
                     if dist > inr: c, inr = q, dist
         named[n] = {"name": n, "p": [c.GetX(), c.GetY()], "area": part.GetArea(), "w": env[1] - env[0], "r": inr,
                     "height": h if h and h > 0 else None, "levels": int(lv) if lv and lv > 0 else None,
-                    "inside": RECT.Intersects(c)}
+                    "inside": RECT.Intersects(c), "start": t.get("start_date")}
 
 # ---------------------------------------------------------------- MRT lines, trees, points
 mrt = []
@@ -297,9 +297,76 @@ for f in D["features"]:
     if name:
         p = g.Centroid(); places.append({"s": name, "p": [p.GetX(), p.GetY()]})
 
+
+# ---------------------------------------------------------------- more mapped detail: surfaces, steps, one-way arrows, bus lanes, bridges, entrances, signals
+def offset(pts, d):
+    out = []
+    for i, p in enumerate(pts):
+        a, b = pts[max(i - 1, 0)], pts[min(i + 1, len(pts) - 1)]
+        m = math.dist(a, b) or 1.0
+        out.append([p[0] - (b[1] - a[1]) / m * d, p[1] + (b[0] - a[0]) / m * d])
+    return out
+SURF = {"paving_stones": "paving", "paving_stones:30": "paving", "cobblestone": "cobble", "cobblestone:flattened": "cobble", "sett": "cobble"}
+surf = {"paving": [], "cobble": []}
+steps, oneway, buslanes, bridges, entrances, signals = [], [], [], [], [], []
+for f in D["features"]:
+    t = f["tags"]
+    if below(t) or t.get("indoor") == "yes": continue
+    if f["k"] == "pt":
+        if inpt(f["p"]):
+            if t.get("entrance"): entrances.append(f["p"])
+            if t.get("highway") == "traffic_signals": signals.append(f["p"])
+        continue
+    if f["k"] == "area":
+        k = SURF.get(t.get("surface"))
+        if k and t.get("highway") in ("pedestrian", "footway"):
+            g = area_geom(f)
+            if g is not None and not g.IsEmpty() and g.Intersects(FRAME): surf[k].append(g)
+        continue
+    h = t.get("highway")
+    if not h: continue
+    g = line_geom(f["pts"])
+    if not g.Intersects(FRAME): continue
+    if h == "steps":
+        for l in lines(g.Intersection(FRAME)):
+            if len(l) < 2: continue
+            L = line_geom(l).Length()
+            s_ = 0.5
+            while s_ < L:
+                hit = along(l, s_)
+                if hit:
+                    p, u = hit
+                    steps.append([[p[0] - u[1], p[1] + u[0]], [p[0] + u[1], p[1] - u[0]]])
+                s_ += 1.0
+        continue
+    k = SURF.get(t.get("surface"))
+    if k and h in PATH: surf[k].append(g.Buffer(PATH[h] / 2, 6))
+    if h not in WIDTH: continue
+    lanes = num(t.get("lanes"))
+    w = lanes * 3.25 if lanes else WIDTH[h]
+    pts = list(f["pts"])
+    if t.get("oneway") == "-1": pts = pts[::-1]
+    if t.get("oneway") in ("yes", "-1") and t.get("junction") != "roundabout" and not t.get("bridge"):
+        for l in lines(line_geom(pts).Intersection(inner_frame)):
+            L = line_geom(l).Length(); s_ = 40.0
+            while s_ < L:
+                hit = along(l, s_)
+                if hit: oneway.append({"p": hit[0], "rot": round(math.degrees(math.atan2(hit[1][1], hit[1][0])), 1)})
+                s_ += 70.0
+    if t.get("busway:left") == "lane" or str(t.get("lanes:bus", "")) not in ("", "0") and t.get("oneway") in ("yes", "-1"):
+        for l in lines(line_geom(pts).Intersection(FRAME)):
+            if len(l) > 1: buslanes.append(offset(l, w / 2 - 1.6))
+    if t.get("bridge") not in (None, "no") and h in WIDTH:
+        gg = g.Buffer(w / 2, 6).Intersection(FRAME)
+        bridges.append({"rings": rings(gg, 1.0), "name": t.get("bridge:name") or t.get("name") or ""})
+surf = {k: split(union(v).Intersection(FRAME)) if v else {"in": [], "out": []} for k, v in surf.items()}
+print("detail: paving", len(surf["paving"]["in"]), "cobble", len(surf["cobble"]["in"]), "steps", len(steps), "oneway", len(oneway),
+      "buslanes", len(buslanes), "bridges", len(bridges), "entrances", len(entrances), "signals", len(signals))
+
 json.dump({"rect": R, "frame": FR, "regions": regions, "buildings": bld, "streets": street_labels, "named": list(named.values()),
            "mrt": mrt, "trees": trees, "memorials": memorials, "buses": buses, "cars": cars,
            "roofs": roofs, "domes": domes, "courts": courts, "woods": woods, "crossings": crossings, "places": places,
+           "surf": surf, "steps": steps, "oneway": oneway, "buslanes": buslanes, "bridges": bridges, "entrances": entrances, "signals": signals,
            "main_area": {"p": [pad.Centroid().GetX(), pad.Centroid().GetY()], "area": pad.GetArea()} if pad else None,
            "widthFrom": width_from, "keyplan": keyplan()}, open("geom.json", "w"))
 print("streets", [s["s"] for s in street_labels])

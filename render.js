@@ -132,6 +132,20 @@ for (const x of G.crossings) for (let i = 1; i < x.pts.length; i++) {
     else { const q = [at(t, 1), at(t + 0.6, 1), at(t + 0.6, -1), at(t, -1)]; fill(L, [q], [255, 255, 255]); poly(L, q, true, [150, 154, 160], { hair: true }); }
   }
 }
+// more mapped detail: surface texture, steps, one-way arrows, bus lanes, bridges, entrances, signal heads
+for (const rings of G.surf.paving.in) dots("P-PAVE", rings, 3, [196, 178, 146]);
+for (const rings of G.surf.cobble.in) dots("P-PAVE", rings, 1.6, [180, 160, 128]);
+for (const s of G.steps) poly(inside(s[0]) ? "P-PAVE" : "P-PAVE-CTX", s, false, inside(s[0]) ? [140, 125, 100] : fade([140, 125, 100]), { hair: true });
+for (const a of G.oneway) {
+  const r = (a.rot * Math.PI) / 180, u = [Math.cos(r), Math.sin(r)], n = [-u[1], u[0]], L = inside(a.p) ? "R-MARK" : "R-MARK-CTX", k = inside(a.p) ? (c) => c : fade;
+  const at = (t, m) => [a.p[0] + u[0] * t + n[0] * m, a.p[1] + u[1] * t + n[1] * m];
+  poly(L, [at(-2.5, 0), at(2.5, 0)], false, k([100, 104, 110]), {});
+  poly(L, [at(1.1, 1.1), at(2.5, 0), at(1.1, -1.1)], false, k([100, 104, 110]), {});
+}
+for (const l of G.buslanes) poly(l.some(inside) ? "R-MARK" : "R-MARK-CTX", l, false, l.some(inside) ? [200, 70, 60] : fade([200, 70, 60]), { dashed: true });
+for (const b of G.bridges) for (const r of b.rings) for (const q of r) poly(inside(q[0]) ? "A-STRUCT" : "A-STRUCT-CTX", q, true, inside(q[0]) ? [80, 82, 88] : fade([80, 82, 88]), {});
+for (const p of G.entrances) { const L = inside(p) ? "A-STRUCT" : "A-STRUCT-CTX"; fill(L, [[[p[0] - 0.8, p[1] - 0.8], [p[0] + 0.8, p[1] - 0.8], [p[0] + 0.8, p[1] + 0.8], [p[0] - 0.8, p[1] + 0.8]]], C.red); }
+for (const p of G.signals) { const L = inside(p) ? "U-FURNITURE" : "U-FURNITURE-CTX"; E.push({ t: "circle", layer: L, c: p, r: 1.1, color: inside(p) ? [60, 60, 64] : fade([60, 60, 64]) }); E.push({ t: "circle", layer: L, c: p, r: 0.4, color: inside(p) ? [60, 60, 64] : fade([60, 60, 64]) }); }
 const CARS = ["vehback_sedan", "vehback_sedan", "vehback_suv", "vehback_sedan", "vehfront_van"];
 G.cars.forEach((c, i) => {
   const name = i % 11 === 5 ? "vehfront_bus" : CARS[i % CARS.length];
@@ -184,6 +198,7 @@ const split2 = (s) => {
   return best;
 };
 const heightText = (b) => (b.height > 1 ? `${b.height} m` : b.levels ? `${b.levels} storeys` : "");
+const yearOf = (b) => ((b.start || "").match(/\d{4}/) || [""])[0];
 G.named.filter((b) => b.p[0] > FR[0] + 6 && b.p[0] < FR[2] - 6 && b.p[1] > FR[1] + 6 && b.p[1] < FR[3] - 6)
   .sort((a, b) => b.area - a.area).forEach((b) => {
     const inside = b.inside, h = 2.2, col = inside ? null : C.grey;
@@ -205,7 +220,7 @@ G.named.filter((b) => b.p[0] > FR[0] + 6 && b.p[0] < FR[2] - 6 && b.p[1] > FR[1]
         if (free([q[0] - 3, q[1] - 3, q[0] + 3, q[1] + 3])) { p = q; break; }
       }
       p = p || b.p;
-      key.push({ name: b.name, h: heightText(b), p });
+      key.push({ name: b.name, h: heightText(b) + (yearOf(b) ? (heightText(b) ? ", " : "") + "built " + yearOf(b) : ""), p });
       E.push({ t: "fill", layer: "A-TEXT", rings: [circlePts(p, 2.8)], color: C.white });
       E.push({ t: "circle", layer: "A-TEXT", c: p, r: 2.8 });
       text("A-TEXT", p, 2.1, key.length, "c", 0, true);
@@ -259,6 +274,14 @@ const rows = [
   ["Roof colour, as mapped", () => box(soft("#ff3333"), [120, 108, 96])],
   ["Vehicle (scale figure only)", () => symbol("vehback_sedan", "V-VEHICLE", sx(cx + 5), sy(y), 1, 90)],
   ["Memorial / monument", () => fill("U-FURNITURE", [[[sx(cx + 5), sy(y - 2)], [sx(cx + 7), sy(y)], [sx(cx + 5), sy(y + 2)], [sx(cx + 3), sy(y)]]], [80, 70, 55])],
+  ["Paving stones, as mapped", () => { box(C.pedPlan); for (const [dx, dy] of [[2, -1], [5, 1], [8, -1], [2, 1.6], [8, 1.6]]) E.push({ t: "circle", layer: "P-PAVE", c: [sx(cx + dx), sy(y + dy)], r: 0.28, color: [196, 178, 146] }); }],
+  ["Cobblestone, as mapped", () => { box(C.pedPlan); for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) E.push({ t: "circle", layer: "P-PAVE", c: [sx(cx + 1.2 + i * 1.6), sy(y - 1.6 + j * 1.6)], r: 0.28, color: [180, 160, 128] }); }],
+  ["Steps, as mapped", () => { for (let i = 0; i < 6; i++) poly("P-PAVE", [[sx(cx + 1 + i * 1.6), sy(y - 2)], [sx(cx + 1 + i * 1.6), sy(y + 2)]], false, [140, 125, 100], { hair: true }); }],
+  ["One-way road, as mapped", () => { box([199, 202, 205]); poly("R-MARK", [[sx(cx + 2), sy(y)], [sx(cx + 8), sy(y)]], false, [100, 104, 110]); poly("R-MARK", [[sx(cx + 6.6), sy(y - 1.2)], [sx(cx + 8), sy(y)], [sx(cx + 6.6), sy(y + 1.2)]], false, [100, 104, 110]); }],
+  ["Bus lane, as mapped (C)", () => { box([199, 202, 205]); poly("R-MARK", [[sx(cx + 1), sy(y)], [sx(cx + 9), sy(y)]], false, [200, 70, 60], { dashed: true }); }],
+  ["Bridge outline", () => { box([199, 202, 205], [80, 82, 88]); }],
+  ["Building entrance", () => fill("A-STRUCT", [[[sx(cx + 4.2), sy(y - 0.8)], [sx(cx + 5.8), sy(y - 0.8)], [sx(cx + 5.8), sy(y + 0.8)], [sx(cx + 4.2), sy(y + 0.8)]]], C.red)],
+  ["Traffic signal", () => { E.push({ t: "circle", layer: "U-FURNITURE", c: [sx(cx + 5), sy(y)], r: 1.1, color: [60, 60, 64] }); E.push({ t: "circle", layer: "U-FURNITURE", c: [sx(cx + 5), sy(y)], r: 0.4, color: [60, 60, 64] }); }],
   ["Bus stop", () => { rect("U-FURNITURE", sx(cx + 2.8), sy(y + 2.2), sx(cx + 7.2), sy(y - 2.2), C.white); text("U-FURNITURE", [sx(cx + 5), sy(y)], 2.2, "B", "c", 0, true); }],
 ];
 rows.forEach(([s, draw], i) => {
@@ -298,7 +321,7 @@ const notes = [
   "A = verified, B = estimated, C = assumed. Nothing on this sheet is A: it is not a measured survey.",
   `Buildings, roads, open spaces, water and names are from OpenStreetMap${SITE.osm_date ? ", " + SITE.osm_date : ""} (B). Check against the site before use.`,
   "Road and path widths are indicative (C): from mapped lane counts (3.25 m a lane) or a value by road class. Do not scale widths from this sheet.",
-  "Courts, trees, woodland, roof colours, domes, crossings and monuments are shown only where OpenStreetMap maps them; features that are not mapped are not drawn. Tree and monument symbols are not to size.",
+  "Courts, trees, woodland, roof colours, domes, crossings, paving, steps, one-way arrows, bus lanes, bridges, entrances, signals and monuments are shown only where OpenStreetMap maps them; features that are not mapped are not drawn. Tree and monument symbols are not to size.",
   "Crossing stripes and widths are assumed (C). Vehicles drawn are scale figures (layer V-VEHICLE), not observed traffic.",
   "Surroundings outside the study boundary are shown faded, for context.",
 ];
