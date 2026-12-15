@@ -309,6 +309,9 @@ def offset(pts, d):
 SURF = {"paving_stones": "paving", "paving_stones:30": "paving", "cobblestone": "cobble", "cobblestone:flattened": "cobble", "sett": "cobble"}
 surf = {"paving": [], "cobble": []}
 steps, oneway, buslanes, bridges, entrances, signals = [], [], [], [], [], []
+lanemarks, fences, barriers, pois = [], [], [], []
+POI_KEYS = ("amenity", "shop", "tourism", "leisure")
+SKIP_POI = ("bench", "waste_basket", "parking_entrance", "parcel_locker", "artwork")
 for f in D["features"]:
     t = f["tags"]
     if below(t) or t.get("indoor") == "yes": continue
@@ -316,12 +319,19 @@ for f in D["features"]:
         if inpt(f["p"]):
             if t.get("entrance"): entrances.append(f["p"])
             if t.get("highway") == "traffic_signals": signals.append(f["p"])
+            if t.get("barrier") in ("bollard", "gate", "lift_gate"): barriers.append({"p": f["p"], "k": t["barrier"]})
+            nm = t.get("name:en") or t.get("name")
+            if nm and any(k in t for k in POI_KEYS) and t.get("amenity") not in SKIP_POI and t.get("tourism") != "artwork":
+                pois.append({"p": f["p"], "s": nm, "k": next(t[k] for k in POI_KEYS if k in t)})
         continue
     if f["k"] == "area":
         k = SURF.get(t.get("surface"))
         if k and t.get("highway") in ("pedestrian", "footway"):
             g = area_geom(f)
             if g is not None and not g.IsEmpty() and g.Intersects(FRAME): surf[k].append(g)
+        continue
+    if t.get("barrier") == "fence":
+        for l in lines(line_geom(f["pts"]).Intersection(FRAME)): fences.append(l)
         continue
     h = t.get("highway")
     if not h: continue
@@ -346,6 +356,15 @@ for f in D["features"]:
     w = lanes * 3.25 if lanes else WIDTH[h]
     pts = list(f["pts"])
     if t.get("oneway") == "-1": pts = pts[::-1]
+    nl = int(lanes) if lanes else 0
+    if nl >= 2 and h not in ("service", "residential", "living_street") and not t.get("bridge") and t.get("junction") != "roundabout":
+        ow = t.get("oneway") in ("yes", "-1")
+        offs = [-w / 2 + 3.25 * k for k in range(1, nl)] if ow else [3.25 * k for k in range(-(nl // 2) + 1, nl // 2) if k] + ([0.0] if nl % 2 == 0 else [])
+        for off in offs:
+            for l in lines(line_geom(pts).Intersection(FRAME)):
+                if len(l) > 1:
+                    q = line_geom(offset(l, off)).Intersection(inner_frame)
+                    for qq in lines(q): lanemarks.append({"pts": qq, "solid": (not ow) and abs(off) < 0.01})
     if t.get("oneway") in ("yes", "-1") and t.get("junction") != "roundabout" and not t.get("bridge"):
         for l in lines(line_geom(pts).Intersection(inner_frame)):
             L = line_geom(l).Length(); s_ = 40.0
@@ -361,12 +380,12 @@ for f in D["features"]:
         bridges.append({"rings": rings(gg, 1.0), "name": t.get("bridge:name") or t.get("name") or ""})
 surf = {k: split(union(v).Intersection(FRAME)) if v else {"in": [], "out": []} for k, v in surf.items()}
 print("detail: paving", len(surf["paving"]["in"]), "cobble", len(surf["cobble"]["in"]), "steps", len(steps), "oneway", len(oneway),
-      "buslanes", len(buslanes), "bridges", len(bridges), "entrances", len(entrances), "signals", len(signals))
+      "buslanes", len(buslanes), "lanemarks", len(lanemarks), "fences", len(fences), "barriers", len(barriers), "pois", len(pois), "bridges", len(bridges), "entrances", len(entrances), "signals", len(signals))
 
 json.dump({"rect": R, "frame": FR, "regions": regions, "buildings": bld, "streets": street_labels, "named": list(named.values()),
            "mrt": mrt, "trees": trees, "memorials": memorials, "buses": buses, "cars": cars,
            "roofs": roofs, "domes": domes, "courts": courts, "woods": woods, "crossings": crossings, "places": places,
-           "surf": surf, "steps": steps, "oneway": oneway, "buslanes": buslanes, "bridges": bridges, "entrances": entrances, "signals": signals,
+           "surf": surf, "steps": steps, "oneway": oneway, "buslanes": buslanes, "bridges": bridges, "entrances": entrances, "signals": signals, "lanemarks": lanemarks, "fences": fences, "barriers": barriers, "pois": pois,
            "main_area": {"p": [pad.Centroid().GetX(), pad.Centroid().GetY()], "area": pad.GetArea()} if pad else None,
            "widthFrom": width_from, "keyplan": keyplan()}, open("geom.json", "w"))
 print("streets", [s["s"] for s in street_labels])
